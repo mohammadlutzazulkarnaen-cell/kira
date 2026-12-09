@@ -1,0 +1,24 @@
+# Node
+node_modules/
+frontend/dist/
+*.log
+npm-debug.log*
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# KIRA runtime data
+desktop-agent/data/
+desktop-agent/.env
+
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Screenshots made during manual tests
+*.png.bak
