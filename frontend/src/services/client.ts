@@ -59,6 +59,14 @@ export class AgentApi {
     return this.request<AgentStatus>("/api/status");
   }
 
+  authToken() {
+    return this.request<{ token: string; file: string }>("/api/token");
+  }
+
+  openTokenFile() {
+    return this.request<{ ok: boolean; message: string }>("/api/token/open", { method: "POST" });
+  }
+
   settings() {
     return this.request<{ settings: Settings; permissions: Permissions }>("/api/settings");
   }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bot, Cable, FolderCog, Plug, Power, ShieldCheck, Volume2, Waves } from "lucide-react";
+import { Bot, Cable, ClipboardPaste, FolderCog, FolderOpen, Plug, Power, ShieldCheck, Volume2, Waves } from "lucide-react";
 import type { AgentController } from "../hooks/useAgent";
 import { Badge, Button, Card, SectionTitle, SelectRow, SliderRow, Toggle } from "../components/ui";
 import type { MicDevice, VoiceOption } from "../types";
@@ -56,6 +56,27 @@ export function SettingsPage({ agent }: { agent: AgentController }) {
     setNotice("");
     agent.saveConnection(url, tokenInput);
     setNotice("Konfigurasi koneksi disimpan. Status akan diperbarui otomatis.");
+  };
+
+  const fillToken = async () => {
+    setNotice("");
+    try {
+      const data = await agent.api.authToken();
+      setTokenInput(data.token);
+      setNotice(`Token dari ${data.file} sudah diisi. Klik "Simpan dan hubungkan".`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Gagal membaca token.");
+    }
+  };
+
+  const openTokenFile = async () => {
+    setNotice("");
+    try {
+      const result = await agent.api.openTokenFile();
+      setNotice(result.message);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Gagal membuka file token.");
+    }
   };
 
   const testVoice = async () => {
@@ -127,7 +148,7 @@ export function SettingsPage({ agent }: { agent: AgentController }) {
       <Card className="p-5">
         <SectionTitle
           title="Koneksi Desktop Agent"
-          subtitle="Token ada di desktop-agent/data/auth_token.txt"
+          subtitle="Token ada di desktop-agent/data/auth_token.txt. Pakai tombol di bawah agar tidak perlu mencari folder."
           right={<Cable size={16} className="text-kira-orange" />}
         />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -154,6 +175,16 @@ export function SettingsPage({ agent }: { agent: AgentController }) {
           <Button onClick={() => void saveConnection()}>
             <span className="inline-flex items-center gap-2">
               <Plug size={14} /> Simpan dan hubungkan
+            </span>
+          </Button>
+          <Button variant="ghost" onClick={() => void fillToken()}>
+            <span className="inline-flex items-center gap-2">
+              <ClipboardPaste size={14} /> Isi token otomatis
+            </span>
+          </Button>
+          <Button variant="ghost" onClick={() => void openTokenFile()}>
+            <span className="inline-flex items-center gap-2">
+              <FolderOpen size={14} /> Buka file token
             </span>
           </Button>
           <Button variant="ghost" onClick={() => void agent.refreshStatus()} disabled={!online}>

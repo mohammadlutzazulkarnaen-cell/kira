@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -49,6 +51,10 @@ app.add_middleware(
 
 BUSY_LOCK = asyncio.Lock()
 
+# Routes that help the user find the token before a valid token exists.
+# They still need an allowed browser Origin (see require_local_browser).
+TOKEN_HELPER_PATHS = {"/api/token", "/api/token/open"}
+
 
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
@@ -56,9 +62,10 @@ async def security_middleware(request: Request, call_next):
     if path.startswith("/api") and path != "/api/health":
         if not origin_ok(request.headers.get("origin")):
             return JSONResponse({"detail": "Origin tidak diizinkan."}, status_code=403)
-        token = request.headers.get("x-kira-token") or request.query_params.get("token")
-        if not token_ok(token):
-            return JSONResponse({"detail": "Token tidak valid."}, status_code=401)
+        if path not in TOKEN_HELPER_PATHS:
+            token = request.headers.get("x-kira-token") or request.query_params.get("token")
+            if not token_ok(token):
+                return JSONResponse({"detail": "Token tidak valid."}, status_code=401)
     return await call_next(request)
 
 
@@ -81,6 +88,16 @@ async def on_startup() -> None:
 def require_token(x_kira_token: str | None = Header(default=None)) -> None:
     if not token_ok(x_kira_token):
         raise HTTPException(status_code=401, detail="Token tidak valid.")
+
+
+def require_local_browser(request: Request) -> None:
+    """Allow only pages from the local frontend origins (not plain clients)."""
+    origin = request.headers.get("origin")
+    if not origin or not origin_ok(origin):
+        raise HTTPException(
+            status_code=401,
+            detail="Buka halaman ini dari http://127.0.0.1:8756 untuk membaca token.",
+        )
 
 
 def voice_status() -> dict[str, Any]:
@@ -144,6 +161,25 @@ READ_ONLY_SETTINGS = {"startup_enabled"}
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
     return {"status": "ok", "app": config.APP_NAME, "version": config.VERSION}
+
+
+@app.get("/api/token", dependencies=[Depends(require_local_browser)])
+async def token_info() -> dict[str, Any]:
+    return {"token": config.AUTH_TOKEN, "file": str(config.TOKEN_FILE)}
+
+
+@app.post("/api/token/open", dependencies=[Depends(require_local_browser)])
+async def token_open() -> dict[str, Any]:
+    try:
+        subprocess.Popen(["explorer", f"/select,{config.TOKEN_FILE}"])
+        return {"ok": True, "message": f"Explorer dibuka di {config.TOKEN_FILE}"}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("explorer gagal: %s", exc)
+    try:
+        os.startfile(str(config.TOKEN_FILE))  # type: ignore[attr-defined]
+        return {"ok": True, "message": f"File token dibuka: {config.TOKEN_FILE}"}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "message": f"Gagal membuka file token: {exc}"}
 
 
 @app.get("/api/status", dependencies=[Depends(require_token)])
